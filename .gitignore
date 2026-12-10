@@ -1,0 +1,19 @@
+# Private credentials — never commit the real key file.
+.env
+.env.local
+.env.*.local
+
+# Local database with accounts (never commit password hashes)
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Local tool state and dependencies
+.freebuff/
+.tools/
+node_modules/
+*.log
+
+# Downloaded tool archives
+*.zip

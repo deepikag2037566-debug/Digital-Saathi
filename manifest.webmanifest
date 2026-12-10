@@ -1,0 +1,59 @@
+{
+  "id": "./",
+  "name": "CONNECT – Local Skill Development and Employment Information Portal",
+  "short_name": "CONNECT",
+  "description": "A free, installable learning portal with simple lessons, verified video tutorials, practice activities and quizzes about smartphones, the internet, digital payments, communication and online safety.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0d3a5e",
+  "theme_color": "#1c5f97",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Learn step by step",
+      "short_name": "Learn",
+      "description": "Open the five learning modules.",
+      "url": "./#/learn",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Video tutorials",
+      "short_name": "Videos",
+      "description": "Watch the tutorial for any lesson.",
+      "url": "./#/videos",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Practice quiz",
+      "short_name": "Quiz",
+      "description": "Check what you have learned.",
+      "url": "./#/quiz",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
