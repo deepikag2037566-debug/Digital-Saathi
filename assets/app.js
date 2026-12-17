@@ -1499,7 +1499,7 @@
       var frame = document.createElement("iframe");
       frame.setAttribute("src", src);
       frame.setAttribute("title", wrap.getAttribute("data-title") || "Video tutorial");
-      frame.setAttribute("allow", "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share");
+      frame.setAttribute("allow", "accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share");
       frame.setAttribute("allowfullscreen", "");
       frame.addEventListener("load", ytListen);
       wrap.appendChild(frame);
@@ -1558,7 +1558,7 @@
       '<button type="button" class="btn btn-primary btn-lg" data-action="yt-play">▶ ' + tr("Play", "चलाएँ") + "</button>" +
       '<button type="button" class="btn btn-quiet" data-action="yt-pause">⏸ ' + tr("Pause", "रोकें") + "</button>" +
       '<button type="button" class="btn btn-quiet" data-action="yt-restart">↺ ' + esc(vstr("startAgain")) + "</button>" +
-      '<button type="button" class="btn btn-outline" data-action="yt-fullscreen">⛶ ' + tr("Full screen", "पूरी स्क्रीन") + "</button>" +
+      '<button type="button" class="btn btn-outline" data-action="yt-fullscreen" aria-pressed="false">⛶ ' + tr("Full screen", "पूरी स्क्रीन") + "</button>" +
       '<a class="btn btn-quiet" href="https://www.youtube.com/watch?v=' + esc(v.yt) + '" target="_blank" rel="noopener">YouTube ↗</a>' +
       "</div>" +
       '<p class="fineprint mt-2">' + esc(vstr("playerHelp")) + " " + esc(vstr("captionsNote")) + "</p>" +
@@ -1630,7 +1630,7 @@
       '<button type="button" class="btn btn-quiet" data-action="tut-replay">↺ ' + esc(tr("Replay", "दोबारा")) + '</button>' +
       '<button type="button" class="btn btn-quiet" data-action="tut-prev"' + (prev ? '' : ' disabled') + '>⏮ ' + esc(tr("Previous", "पिछला")) + '</button>' +
       '<button type="button" class="btn btn-quiet" data-action="tut-next"' + (next ? '' : ' disabled') + '>⏭ ' + esc(tr("Next", "अगला")) + '</button>' +
-      '<button type="button" class="btn btn-quiet" data-action="tut-fullscreen">⛶ ' + esc(tr("Full screen", "पूरी स्क्रीन")) + '</button>' +
+      '<button type="button" class="btn btn-quiet" data-action="tut-fullscreen" aria-pressed="false">⛶ ' + esc(tr("Full screen", "पूरी स्क्रीन")) + '</button>' +
       '<label class="small muted" for="tut-speed">' + esc(tr("Speed", "गति")) + '</label>' +
       '<select id="tut-speed" class="select" data-tutorial-speed style="min-height:46px;padding:6px 10px">' +
       '<option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option></select>' +
@@ -1833,12 +1833,123 @@
     var wrap = qs('[data-tutorial-player]');
     if (wrap && wrap.dataset.next) location.hash = "#/tutorial/" + wrap.dataset.next;
   };
+  /* ---------------- fullscreen (shared by both video players) ---------------- */
+  function fsElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement ||
+      document.mozFullScreenElement || document.msFullscreenElement || null;
+  }
+  function fsExit() {
+    var close = document.exitFullscreen || document.webkitExitFullscreen ||
+      document.mozCancelFullScreen || document.msExitFullscreen;
+    if (!close) return;
+    try {
+      var result = close.call(document);
+      if (result && result.catch) result.catch(function () {});
+    } catch (err) {}
+  }
+  function fsDeniedText() {
+    return tr("Full screen is not available in this browser.", "इस ब्राउज़र में पूरी स्क्रीन उपलब्ध नहीं है।");
+  }
+  function fsMessage(text) {
+    var status = qs('[data-tutorial-status]');
+    if (status) { status.textContent = text; return; }
+    if (!text) return;
+    // YouTube page: show the reason under the player controls, using the
+    // existing small print style. The message is removed by fsSync().
+    var controls = qs('.video-controls');
+    if (!controls) return;
+    var note = qs('[data-fs-message]');
+    if (!note) {
+      note = document.createElement('p');
+      note.className = 'fineprint';
+      note.setAttribute('data-fs-message', '');
+      note.setAttribute('role', 'status');
+      controls.parentNode.insertBefore(note, controls.nextSibling);
+    }
+    note.textContent = text;
+  }
+  function fsOpenVideo(video) {
+    if (!video) return false;
+    // iPhone Safari: only the video element itself can go fullscreen.
+    var enter = video.webkitEnterFullscreen || video.webkitEnterFullScreen;
+    if (enter) {
+      try { enter.call(video); return true; } catch (err) {}
+    }
+    // Other browsers that refuse fullscreen on a div can still use the video.
+    var open = video.requestFullscreen || video.webkitRequestFullscreen ||
+      video.mozRequestFullScreen || video.msRequestFullscreen;
+    if (!open) return false;
+    try {
+      var result = open.call(video);
+      if (result && result.catch) result.catch(function () { fsMessage(fsDeniedText()); });
+      return true;
+    } catch (err) { return false; }
+  }
+  // Makes a player container fill the screen. Uses the Fullscreen API first
+  // and falls back to the video element for browsers that lack element
+  // fullscreen (iPhone Safari). Errors are caught and reported in words.
+  var fsWatch = null;
+  function fsWatchCancel() {
+    if (fsWatch) { clearTimeout(fsWatch); fsWatch = null; }
+  }
+  // Some embedded browsers leave the request pending forever instead of
+  // rejecting it. After a short wait, tell the learner what happened.
+  function fsWatchStart() {
+    fsWatchCancel();
+    fsWatch = setTimeout(function () {
+      fsWatch = null;
+      if (!fsElement()) fsMessage(fsDeniedText());
+    }, 1800);
+  }
+  function fsOpen(container, video) {
+    if (!container) return false;
+    if (document.fullscreenEnabled === false) {
+      if (fsOpenVideo(video)) return true;
+      fsMessage(fsDeniedText());
+      return false;
+    }
+    var open = container.requestFullscreen || container.webkitRequestFullscreen ||
+      container.mozRequestFullScreen || container.msRequestFullscreen;
+    if (open) {
+      try {
+        var result = open.call(container);
+        fsWatchStart();
+        if (result && result.catch) {
+          result.catch(function () {
+            fsWatchCancel();
+            if (!fsElement() && !fsOpenVideo(video)) fsMessage(fsDeniedText());
+          });
+        }
+        return true;
+      } catch (err) {}
+    }
+    if (fsOpenVideo(video)) return true;
+    fsMessage(fsDeniedText());
+    return false;
+  }
+  function fsSync() {
+    var on = !!fsElement();
+    if (on) fsWatchCancel();
+    var tutBtn = qs('[data-action="tut-fullscreen"]');
+    if (tutBtn) {
+      tutBtn.setAttribute("aria-pressed", on ? "true" : "false");
+      tutBtn.textContent = on
+        ? "✕ " + tr("Exit full screen", "पूरी स्क्रीन से बाहर")
+        : "⛶ " + tr("Full screen", "पूरी स्क्रीन");
+    }
+    var ytBtn = qs('[data-action="yt-fullscreen"]');
+    if (ytBtn) ytBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    if (!on) fsMessage("");
+  }
+  document.addEventListener("fullscreenchange", fsSync);
+  document.addEventListener("webkitfullscreenchange", fsSync);
+
   handlers["tut-fullscreen"] = function () {
     var wrap = qs('[data-tutorial-player]');
     if (!wrap) return;
-    if (document.fullscreenElement) { document.exitFullscreen && document.exitFullscreen(); return; }
-    var open = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
-    if (open) open.call(wrap);
+    if (fsElement()) { fsExit(); return; }
+    var video = qs('[data-tutorial-video]', wrap);
+    fsOpen(wrap, video);
   };
   handlers["tut-cc"] = function (el) {
     if (!tutorialState) return;
@@ -1850,13 +1961,8 @@
   handlers["yt-fullscreen"] = function () {
     var wrap = qs("[data-video-frame]");
     if (!wrap) return;
-    if (document.fullscreenElement || document.webkitFullscreenElement) {
-      var close = document.exitFullscreen || document.webkitExitFullscreen;
-      if (close) close.call(document);
-      return;
-    }
-    var open = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
-    if (open) open.call(wrap);
+    if (fsElement()) { fsExit(); return; }
+    fsOpen(wrap, null);
   };
   handlers["video-filter"] = function (el) {
     videoUI.module = el.dataset.module || "all";
