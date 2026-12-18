@@ -2,7 +2,7 @@
    Lessons, quizzes and progress work offline. YouTube tutorials still need a
    connection, so the player itself is never cached here. */
 
-const CACHE = "connect-shell-v30";
+const CACHE = "connect-shell-v35";
 
 // Every file the app needs to start without a connection.
 const SHELL = [

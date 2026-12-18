@@ -5,8 +5,9 @@
  * /api/tts endpoint returns real audio in the requested language. Text in an
  * Indian language is never handed to an English voice.
  *
- * Read Aloud and the AI Teacher both use this engine, so Play, Pause, Resume,
- * Stop and Repeat behave the same everywhere.
+ * "speaking" is emitted only after the browser voice or the online audio has
+ * really started. Read Aloud and the AI Teacher both use this engine, so Play,
+ * Pause, Resume, Stop and Repeat behave the same everywhere.
  */
 (function () {
   "use strict";
@@ -18,6 +19,7 @@
   var RATE_MAX = 1.2;
   var SENTENCE_GAP = 320;
   var MAX_SENTENCE = 280;
+  var VOICE_START_TIMEOUT = 5000;
 
   var synth = window.speechSynthesis || null;
   var canDevice = !!(synth && window.SpeechSynthesisUtterance);
@@ -68,10 +70,14 @@
     return rate;
   }
 
+  function getVoices() {
+    if (!canDevice) return [];
+    try { return synth.getVoices() || []; } catch (err) { return []; }
+  }
+
   function pickVoice(code) {
     if (!canDevice) return null;
-    var voices;
-    try { voices = synth.getVoices() || []; } catch (err) { return null; }
+    var voices = getVoices();
     var want = String(code || "").replace("_", "-").toLowerCase();
     var base = want.split("-")[0];
     var family = null;
@@ -88,13 +94,11 @@
   /* Voices load asynchronously in most browsers; wait briefly, then decide. */
   function voicesReady() {
     if (!canDevice) return Promise.resolve();
-    var loaded = false;
-    try { loaded = (synth.getVoices() || []).length > 0; } catch (err) { loaded = false; }
-    if (loaded) return Promise.resolve();
+    if (getVoices().length > 0) return Promise.resolve();
     if (voicesWait) return voicesWait;
     voicesWait = new Promise(function (resolve) {
       var done = false;
-      var timer = setTimeout(finish, 1200);
+      var timer = setTimeout(finish, 1500);
       function finish() {
         if (done) return;
         done = true;
@@ -130,13 +134,28 @@
       line = line.trim();
       if (!line) return;
       // A full stop after a step number ("1. Open…") must not split the step.
-      line.split(/(?<!\d)(?<=[.!?।॥])\s+/).forEach(function (part) {
+      line.split(/(?<!\d\.)(?<=[.!?।॥])\s+/).forEach(function (part) {
         part = part.trim();
         if (!part) return;
         splitLong(part).forEach(function (piece) { sentences.push(piece); });
       });
     });
     return sentences;
+  }
+
+  function clearStartTimer(s) {
+    if (s && s.startTimer) {
+      clearTimeout(s.startTimer);
+      s.startTimer = null;
+    }
+  }
+
+  function clearTimers(s) {
+    clearStartTimer(s);
+    if (s && s.timer) {
+      clearTimeout(s.timer);
+      s.timer = null;
+    }
   }
 
   function speak(text, options) {
@@ -146,30 +165,39 @@
     var lang = opts.lang || (DS.state && DS.state.lang) || "en";
     if (!LOCALE[lang]) lang = "en";
     var rate = clampRate(opts.rate == null ? getRate() : opts.rate);
+    var owner = opts.owner || "app";
 
     stop(true);
     last = { text: clean, lang: lang, rate: rate };
     var mine = token;
-          emit("loading", { lang: lang, owner: opts.owner || "app" });
+    emit("loading", { lang: lang, owner: owner });
 
     voicesReady().then(function () {
       if (mine !== token) return;
       var sentences = splitText(clean);
-      if (!sentences.length) return;
+      if (!sentences.length) {
+        emit("error", { lang: lang, owner: owner, code: "empty_text" });
+        return;
+      }
+      var voice = canDevice ? pickVoice(LOCALE[lang]) : null;
+      var reason = voice ? "" : (canDevice ? "no_voice" : "synthesis_unsupported");
       current = {
-        owner: opts.owner || "app",
+        owner: owner,
         lang: lang,
         code: LOCALE[lang],
         rate: rate,
         sentences: sentences,
         index: 0,
-        voice: pickVoice(LOCALE[lang]),
+        voice: voice,
+        reason: reason,
         audio: null,
+        announce: null,
         timer: null,
+        startTimer: null,
         active: false,
+        started: false,
         paused: false,
       };
-      emit("speaking", { lang: lang, owner: current.owner, mode: current.voice ? "device" : "online" });
       playNext();
     });
     return true;
@@ -179,6 +207,7 @@
     var s = current;
     if (!s || s.paused) return;
     if (s.index >= s.sentences.length) {
+      clearTimers(s);
       current = null;
       emit("ended", { lang: s.lang, owner: s.owner });
       return;
@@ -190,7 +219,9 @@
 
   function advance(s) {
     if (s !== current) return;
+    clearTimers(s);
     s.active = false;
+    s.started = false;
     s.index++;
     s.timer = setTimeout(function () {
       s.timer = null;
@@ -198,66 +229,124 @@
     }, SENTENCE_GAP);
   }
 
+  function fallbackToOnline(s, sentence, reason) {
+    if (s !== current) return;
+    clearStartTimer(s);
+    s.voice = null;
+    s.reason = reason || s.reason || "voice_error";
+    s.active = false;
+    s.started = false;
+    if (synth) {
+      try { synth.cancel(); } catch (err) { /* already cancelled */ }
+    }
+    playOnline(s, sentence);
+  }
+
   function speakDevice(s, sentence) {
+    if (s !== current) return;
     var utterance = new SpeechSynthesisUtterance(sentence);
     utterance.voice = s.voice;
     utterance.lang = s.code;
     utterance.rate = s.rate;
     utterance.pitch = 1;
     utterance.volume = 1;
-    utterance.onend = function () { if (s === current) advance(s); };
-    utterance.onerror = function (event) {
+    utterance.onstart = function () {
       if (s !== current) return;
-      if (event && (event.error === "interrupted" || event.error === "canceled")) {
-        s.active = false;
+      clearStartTimer(s);
+      s.started = true;
+      if (s.paused) {
+        try { synth.pause(); } catch (err) { /* nothing to pause */ }
         return;
       }
-      // This device voice cannot speak the text: continue with the site voice.
-      s.voice = null;
+      emit("speaking", { lang: s.lang, owner: s.owner, mode: "device", reason: s.reason });
+    };
+    utterance.onend = function () {
+      if (s !== current) return;
+      clearStartTimer(s);
+      if (s.paused) return;
       s.active = false;
-      playOnline(s, sentence);
+      s.started = false;
+      advance(s);
+    };
+    utterance.onerror = function (event) {
+      if (s !== current) return;
+      clearStartTimer(s);
+      if (event && (event.error === "interrupted" || event.error === "canceled")) return;
+      if (s.paused) return;
+      // This device voice cannot speak the text: continue with the site voice.
+      fallbackToOnline(s, sentence, "voice_error");
     };
     s.active = true;
+    s.started = false;
+    clearStartTimer(s);
+    s.startTimer = setTimeout(function () {
+      s.startTimer = null;
+      if (s !== current || s.started || s.paused) return;
+      // The browser accepted the voice but never began speaking.
+      fallbackToOnline(s, sentence, "voice_error");
+    }, VOICE_START_TIMEOUT);
     try {
       synth.speak(utterance);
     } catch (err) {
-      s.voice = null;
-      s.active = false;
-      playOnline(s, sentence);
+      fallbackToOnline(s, sentence, "voice_error");
     }
   }
 
   function playOnline(s, sentence) {
     if (s !== current) return;
+    clearStartTimer(s);
     var audio = s.audio;
     if (!audio) {
       audio = s.audio = new Audio();
       audio.preload = "auto";
     }
-    audio.onplaying = function () {
-      if (s === current) emit("speaking", { lang: s.lang, owner: s.owner, mode: "online" });
+    function announce() {
+      if (s !== current || s.paused) return;
+      s.started = true;
+      s.active = true;
+      emit("speaking", { lang: s.lang, owner: s.owner, mode: "online", reason: s.reason || "" });
+    }
+    s.announce = announce;
+    audio.onplaying = function () { if (s === current) announce(); };
+    audio.onended = function () {
+      if (s !== current) return;
+      s.active = false;
+      s.started = false;
+      advance(s);
     };
-    audio.onended = function () { if (s === current) advance(s); };
     audio.onerror = function () {
       if (s !== current) return;
       s.active = false;
+      s.started = false;
       current = null;
-      emit("error", { lang: s.lang, owner: s.owner, code: "tts_unavailable" });
+      emit("error", { lang: s.lang, owner: s.owner, code: "tts_unavailable", reason: s.reason || "" });
     };
     s.active = true;
+    s.started = false;
+    // The AI Teacher asks for a natural neural voice in the answer's own
+    // language. Page Read Aloud keeps the existing standard voice.
     audio.src =
       "/api/tts?lang=" + encodeURIComponent(s.lang) +
       "&speed=" + encodeURIComponent(String(s.rate)) +
+      (s.owner === "assistant" ? "&engine=neural" : "") +
       "&text=" + encodeURIComponent(sentence);
-    var started = audio.play();
-    if (started && started.catch) {
-      started.catch(function (err) {
-        if (s !== current) return;
+    var started = null;
+    try { started = audio.play(); } catch (err) { started = null; }
+    if (started && started.then) {
+      started.then(function () {
+        if (s === current) announce();
+      }, function (err) {
+        if (s !== current || s.paused) return;
         s.active = false;
+        s.started = false;
         current = null;
         var code = err && err.name === "NotAllowedError" ? "play_blocked" : "tts_unavailable";
-        emit("error", { lang: s.lang, owner: s.owner, code: code });
+        emit("error", { lang: s.lang, owner: s.owner, code: code, reason: s.reason || "" });
       });
+    } else if (!started) {
+      s.active = false;
+      current = null;
+      emit("error", { lang: s.lang, owner: s.owner, code: "tts_unavailable", reason: s.reason || "" });
     }
   }
 
@@ -266,7 +355,7 @@
     var s = current;
     current = null;
     if (s) {
-      if (s.timer) clearTimeout(s.timer);
+      clearTimers(s);
       if (s.audio) {
         s.audio.onplaying = null;
         s.audio.onended = null;
@@ -289,9 +378,17 @@
     if (!s || s.paused) return false;
     s.paused = true;
     if (s.timer) { clearTimeout(s.timer); s.timer = null; }
-    if (s.active) {
-      if (s.audio) { try { s.audio.pause(); } catch (err) { /* already paused */ } }
-      else if (canDevice) { try { synth.pause(); } catch (err) { /* nothing speaking */ } }
+    if (s.audio) {
+      if (s.active) { try { s.audio.pause(); } catch (err) { /* already paused */ } }
+    } else if (s.voice && canDevice) {
+      if (s.started) {
+        try { synth.pause(); } catch (err) { /* nothing to pause */ }
+      } else {
+        // The utterance has not started, so replay this sentence from its start on Resume.
+        clearStartTimer(s);
+        try { synth.cancel(); } catch (err) { /* already cancelled */ }
+        s.active = false;
+      }
     }
     emit("paused", { lang: s.lang, owner: s.owner });
     return true;
@@ -301,17 +398,31 @@
     var s = current;
     if (!s || !s.paused) return false;
     s.paused = false;
-    if (!s.active) {
-      playNext();
-    } else if (s.audio) {
-      var started = s.audio.play();
-      if (started && started.catch) {
-        started.catch(function () { emit("paused", { lang: s.lang, owner: s.owner }); });
+    if (s.audio && s.active) {
+      var started = null;
+      try { started = s.audio.play(); } catch (err) { started = null; }
+      if (started && started.then) {
+        started.then(function () {
+          if (s === current && s.announce) s.announce();
+        }, function (err) {
+          if (s !== current || s.paused) return;
+          s.active = false;
+          s.started = false;
+          current = null;
+          var code = err && err.name === "NotAllowedError" ? "play_blocked" : "tts_unavailable";
+          emit("error", { lang: s.lang, owner: s.owner, code: code, reason: s.reason || "" });
+        });
+      } else if (!started) {
+        s.active = false;
+        current = null;
+        emit("error", { lang: s.lang, owner: s.owner, code: "tts_unavailable", reason: s.reason || "" });
       }
-    } else if (canDevice) {
+    } else if (s.voice && canDevice && s.started && s.active) {
       try { synth.resume(); } catch (err) { /* nothing to resume */ }
+      emit("speaking", { lang: s.lang, owner: s.owner, mode: "device", reason: s.reason });
+    } else {
+      playNext();
     }
-    emit("speaking", { lang: s.lang, owner: s.owner, mode: s.voice ? "device" : "online" });
     return true;
   }
 

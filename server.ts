@@ -21,6 +21,8 @@
 //                        It is rate limited to roughly one reply every 45s.
 //   Set AI_FREE_FALLBACK=0 to disable the keyless fallback.
 import { join, normalize } from "node:path";
+import { tmpdir } from "node:os";
+import { existsSync, unlinkSync } from "node:fs";
 import { handleAuth } from "./auth.ts";
 
 const root = import.meta.dir;
@@ -183,12 +185,71 @@ async function synthesize(lang: string, text: string, speed: string): Promise<Ui
   return null;
 }
 
-function audioResponse(bytes: Uint8Array): Response {
+/* Natural neural voices for the AI Teacher (edge-tts, one voice per language). */
+const EDGE_VOICES: Record<string, string> = {
+  en: "en-IN-NeerjaNeural",
+  hi: "hi-IN-SwaraNeural",
+  kn: "kn-IN-SapnaNeural",
+  te: "te-IN-ShrutiNeural",
+  ta: "ta-IN-PallaviNeural",
+};
+let edgePython: string | null = null;
+
+function edgePythonCandidates(): string[] {
+  const list: string[] = [];
+  const explicit = process.env.EDGE_TTS_PYTHON;
+  if (explicit) list.push(explicit);
+  const win = join(root, ".tools", "venv", "Scripts", "python.exe");
+  const nix = join(root, ".tools", "venv", "bin", "python");
+  if (existsSync(win)) list.push(win);
+  if (existsSync(nix)) list.push(nix);
+  list.push("python", "python3");
+  return list;
+}
+
+async function synthesizeNeural(lang: string, text: string, speed: string): Promise<Uint8Array | null> {
+  const voice = EDGE_VOICES[lang];
+  if (!voice || !text.trim()) return null;
+  const n = Number(speed);
+  const pct = Math.round(((isFinite(n) && n > 0 ? n : Number(TTS_SPEED_DEFAULT)) - 1) * 100);
+  const rate = `${pct >= 0 ? "+" : ""}${pct}%`;
+  const candidates = edgePython ? [edgePython] : edgePythonCandidates();
+  for (const py of candidates) {
+    const out = join(tmpdir(), `ds-tts-${crypto.randomUUID()}.mp3`);
+    try {
+      const proc = Bun.spawn(
+        [py, "-m", "edge_tts", `--voice=${voice}`, `--rate=${rate}`, `--text=${text}`, `--write-media=${out}`],
+        { stdout: "ignore", stderr: "ignore", stdin: "ignore" },
+      );
+      const timer = setTimeout(() => { try { proc.kill(); } catch { /* already ended */ } }, 20000);
+      const code = await proc.exited;
+      clearTimeout(timer);
+      if (code === 0) {
+        const file = Bun.file(out);
+        if (await file.exists()) {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          if (bytes.byteLength > 800) {
+            edgePython = py;
+            try { unlinkSync(out); } catch { /* temp file */ }
+            return bytes;
+          }
+        }
+      }
+    } catch {
+      // Try the next Python candidate, then fall back to the standard voice.
+    }
+    try { unlinkSync(out); } catch { /* temp file */ }
+    if (edgePython === py) edgePython = null;
+  }
+  return null;
+}
+
+function audioResponse(bytes: Uint8Array, provider = "google-translate"): Response {
   return new Response(bytes, {
     headers: {
       "content-type": "audio/mpeg",
       "cache-control": "private, max-age=86400",
-      "x-tts-provider": "google-translate",
+      "x-tts-provider": provider,
     },
   });
 }
@@ -201,29 +262,38 @@ async function handleTTS(url: URL): Promise<Response> {
   const text = (url.searchParams.get("text") || "").slice(0, TTS_MAX_TEXT).trim();
   if (!text) return Response.json({ error: "empty_text" }, { status: 400 });
   const speed = clampSpeed(url.searchParams.get("speed"));
+  const neural = url.searchParams.get("engine") === "neural";
 
-  const key = `${lang}|${speed}|${text}`;
+  const key = `${neural ? "neural" : "std"}|${lang}|${speed}|${text}`;
   const cached = ttsCache.get(key);
-  if (cached) return audioResponse(cached);
+  if (cached) return audioResponse(cached, neural ? "edge-neural" : "google-translate");
 
-  const chunks = splitForSpeech(text);
-  if (!chunks.length) return Response.json({ error: "empty_text" }, { status: 400 });
-
-  const pieces: Uint8Array[] = [];
-  for (const chunk of chunks) {
-    const bytes = await synthesize(lang, chunk, speed);
-    if (!bytes) {
-      return Response.json({ error: "tts_unavailable", lang }, { status: 502 });
-    }
-    pieces.push(bytes);
+  let joined: Uint8Array | null = null;
+  let provider = "google-translate";
+  if (neural) {
+    // The AI Teacher uses one natural neural voice in the answer's own language.
+    joined = await synthesizeNeural(lang, text, speed);
+    if (joined) provider = "edge-neural";
   }
 
-  const total = pieces.reduce((sum, piece) => sum + piece.byteLength, 0);
-  const joined = new Uint8Array(total);
-  let offset = 0;
-  for (const piece of pieces) {
-    joined.set(piece, offset);
-    offset += piece.byteLength;
+  if (!joined) {
+    const chunks = splitForSpeech(text);
+    if (!chunks.length) return Response.json({ error: "empty_text" }, { status: 400 });
+    const pieces: Uint8Array[] = [];
+    for (const chunk of chunks) {
+      const bytes = await synthesize(lang, chunk, speed);
+      if (!bytes) {
+        return Response.json({ error: "tts_unavailable", lang }, { status: 502 });
+      }
+      pieces.push(bytes);
+    }
+    const total = pieces.reduce((sum, piece) => sum + piece.byteLength, 0);
+    joined = new Uint8Array(total);
+    let offset = 0;
+    for (const piece of pieces) {
+      joined.set(piece, offset);
+      offset += piece.byteLength;
+    }
   }
 
   ttsCache.set(key, joined);
@@ -231,7 +301,7 @@ async function handleTTS(url: URL): Promise<Response> {
     const oldest = ttsCache.keys().next().value;
     if (oldest) ttsCache.delete(oldest);
   }
-  return audioResponse(joined);
+  return audioResponse(joined, provider);
 }
 
 /* ---------------- AI teacher ---------------- */
@@ -274,15 +344,35 @@ function providerInfo() {
   return { configured: false, provider: null, model: null, speech: false, free: false };
 }
 
+/*
+ * Used to detect the language of transcribed speech. For AI answers the
+ * selected website language is always the required response language.
+ */
+function detectTextLanguage(text: string, hint?: unknown): string {
+  const { latin, indic } = scriptCounts(text);
+  let best = "";
+  let max = 0;
+  for (const key of ["hi", "kn", "te", "ta"]) {
+    if (indic[key] > max) {
+      max = indic[key];
+      best = key;
+    }
+  }
+  if (max > 0 && max * 2 >= latin) return best;
+  if (latin > 0) return "en";
+  const h = typeof hint === "string" ? hint.toLowerCase() : "";
+  return LANGS.has(h) ? h : "en";
+}
+
 function systemPrompt(lang: string, strict = false): string {
   const name = LANG_NAME[lang] || "English";
   const script = LANG_SCRIPT[lang] || LANG_SCRIPT.en;
   const lines = [
     "You are Digital Saathi, a patient digital teacher for senior citizens in India.",
-    `OUTPUT LANGUAGE RULE, the most important rule: write the whole answer in ${name}, using ${script}.`,
-    "The question may be typed or spoken in English, Hindi, Kannada, Telugu or Tamil. The question language must never change the answer language.",
-    `If the question, an earlier question or an earlier answer is in another language, understand the meaning and still answer only in ${name}.`,
-    `Never write an English sentence, greeting, heading or step list when ${name} is not English. Translate the meaning, keep the facts.`,
+    `OUTPUT LANGUAGE RULE, the most important rule: the learner selected ${name} as the website language, so write the whole answer in ${name}, using ${script}.`,
+    `The selected website language is ${name}. It is the mandatory response language, even when the question, an earlier question or an earlier answer is in another language.`,
+    `Understand the question in its own language, then explain the complete answer in ${name}. Do not translate only the question and return an English answer.`,
+    `Never write an English sentence, greeting, heading, step list or error message when ${name} is not English. Translate and explain everything in ${name}, and keep the facts.`,
     "Use very simple everyday words, short sentences and a calm, friendly tone.",
     "Explain smartphone and internet tasks: saving contacts, video calls, Wi-Fi, WhatsApp, Google search, UPI, YouTube, spotting suspicious messages, and similar.",
     "Answer the actual question that was asked; do not repeat a previous answer for a new question.",
@@ -445,18 +535,23 @@ async function handleAsk(request: Request): Promise<Response> {
   const info = providerInfo();
   if (!info.configured) return Response.json({ error: "ai_not_configured" }, { status: 503 });
 
-  let body: { question?: unknown; lang?: unknown; history?: unknown };
+  let body: { question?: unknown; lang?: unknown; selectedLang?: unknown; uiLang?: unknown; history?: unknown };
   try {
     body = await request.json();
   } catch {
     return Response.json({ error: "bad_request" }, { status: 400 });
   }
   const question = typeof body.question === "string" ? body.question.replace(/\s+/g, " ").trim() : "";
-  const lang = typeof body.lang === "string" ? body.lang.toLowerCase() : "";
   if (!question) return Response.json({ error: "empty_question" }, { status: 400 });
   if (question.length > 1000) return Response.json({ error: "question_too_long" }, { status: 400 });
-  if (!LANGS.has(lang)) return Response.json({ error: "unsupported_language" }, { status: 400 });
 
+  // The selected website language is mandatory. Question text never changes
+  // the answer language. Detect the question language only for old clients
+  // that do not send a supported selected language.
+  const requested = [body.selectedLang, body.lang, body.uiLang]
+    .map((value) => (typeof value === "string" ? value.trim().toLowerCase() : ""))
+    .find((value) => LANGS.has(value));
+  const lang = requested || detectTextLanguage(question);
   const turns = keepTurnsForLanguage(lang, trimTurns(body.history));
   const system = systemPrompt(lang);
   const prompt = `${question}\n\n${languageDirective(lang)}`;

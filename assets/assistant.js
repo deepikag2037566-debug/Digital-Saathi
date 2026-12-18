@@ -1,9 +1,9 @@
 /* Digital Saathi — AI Teacher.
  *
  * Every answer comes from the site's own backend (/api/ask), which holds the
- * AI credential. The browser never sees a key. The language is always the one
- * chosen in the header: written answer, microphone recognition and spoken
- * answer all use that language.
+ * AI credential. The browser never sees a key. The selected website language
+ * always controls the answer language and the spoken voice, even when the
+ * question is typed or spoken in another language.
  *
  * Speech goes through the shared engine in assets/speech.js, so Play, Pause,
  * Resume, Stop and Repeat behave exactly like the page Read Aloud controls.
@@ -54,6 +54,10 @@
       voiceOn: "Voice ON", voiceOff: "Voice OFF", onlineVoice: "online voice",
       preparing: "Preparing the {lang} voice…",
       voiceFail: "The {lang} voice could not be loaded. Please check the internet connection. The answer stays on screen as text.",
+      speechUnsupported: "This browser cannot play speech. Please use Microsoft Edge or Google Chrome. The answer stays on screen as text.",
+      noVoiceFallback: "This browser has no {lang} voice, or it could not start. Playing the online {lang} voice instead.",
+      noVoiceFail: "This browser has no {lang} voice, and the online voice could not be loaded. The answer stays on screen as text.",
+      playBlocked: "The browser blocked automatic sound. Tap Listen to answer to hear the answer.",
       playHint: "Tap Listen to hear the answer.",
       playing: "Reading the answer aloud…",
       pausedNow: "Paused.",
@@ -96,6 +100,10 @@
       voiceOn: "आवाज़ चालू", voiceOff: "आवाज़ बंद", onlineVoice: "ऑनलाइन आवाज़",
       preparing: "{lang} की आवाज़ तैयार हो रही है…",
       voiceFail: "{lang} की आवाज़ लोड नहीं हो सकी। कृपया इंटरनेट कनेक्शन जाँचें। उत्तर स्क्रीन पर पाठ के रूप में है।",
+      speechUnsupported: "यह ब्राउज़र आवाज़ नहीं चला सकता। कृपया Microsoft Edge या Google Chrome इस्तेमाल करें। उत्तर स्क्रीन पर पाठ के रूप में रहेगा।",
+      noVoiceFallback: "इस ब्राउज़र में {lang} की आवाज़ नहीं है या वह शुरू नहीं हुई। इसके बजाय ऑनलाइन {lang} आवाज़ चलाई जा रही है।",
+      noVoiceFail: "इस ब्राउज़र में {lang} की आवाज़ नहीं है और ऑनलाइन आवाज़ लोड नहीं हो सकी। उत्तर स्क्रीन पर पाठ के रूप में है।",
+      playBlocked: "ब्राउज़र ने अपने आप बजने वाली आवाज़ रोक दी। उत्तर सुनने के लिए सुनें बटन दबाएँ।",
       playHint: "उत्तर सुनने के लिए सुनें बटन दबाएँ।",
       playing: "उत्तर पढ़कर सुनाया जा रहा है…",
       pausedNow: "रुका हुआ है।",
@@ -138,6 +146,10 @@
       voiceOn: "ಧ್ವನಿ ಆನ್", voiceOff: "ಧ್ವನಿ ಆಫ್", onlineVoice: "ಆನ್‌ಲೈನ್ ಧ್ವನಿ",
       preparing: "{lang} ಧ್ವನಿ ಸಿದ್ಧವಾಗುತ್ತಿದೆ…",
       voiceFail: "{lang} ಧ್ವನಿ ಲೋಡ್ ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ. ಉತ್ತರ ಪರದೆಯಲ್ಲಿ ಪಠ್ಯವಾಗಿ ಇದೆ.",
+      speechUnsupported: "ಈ ಬ್ರೌಸರ್ ಧ್ವನಿ ಚಲಾಯಿಸಲು ಆಗುವುದಿಲ್ಲ. ದಯವಿಟ್ಟು Microsoft Edge ಅಥವಾ Google Chrome ಬಳಸಿ. ಉತ್ತರ ಪರದೆಯಲ್ಲಿ ಪಠ್ಯವಾಗಿ ಉಳಿಯುತ್ತದೆ.",
+      noVoiceFallback: "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ {lang} ಧ್ವನಿ ಇಲ್ಲ ಅಥವಾ ಅದು ಪ್ರಾರಂಭವಾಗಲಿಲ್ಲ. ಬದಲಾಗಿ ಆನ್‌ಲೈನ್ {lang} ಧ್ವನಿ ಚಲಾಯಿಸಲಾಗುತ್ತಿದೆ.",
+      noVoiceFail: "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ {lang} ಧ್ವನಿ ಇಲ್ಲ ಮತ್ತು ಆನ್‌ಲೈನ್ ಧ್ವನಿ ಲೋಡ್ ಆಗಲಿಲ್ಲ. ಉತ್ತರ ಪರದೆಯಲ್ಲಿ ಪಠ್ಯವಾಗಿ ಇದೆ.",
+      playBlocked: "ಬ್ರೌಸರ್ ಸ್ವಯಂಚಾಲಿತ ಧ್ವನಿಯನ್ನು ತಡೆದಿದೆ. ಉತ್ತರ ಕೇಳಲು ಉತ್ತರ ಕೇಳಿ ಬಟನ್ ಒತ್ತಿ.",
       playHint: "ಉತ್ತರ ಕೇಳಲು ಕೇಳಿ ಬಟನ್ ಒತ್ತಿ.",
       playing: "ಉತ್ತರ ಓದಿ ಹೇಳಲಾಗುತ್ತಿದೆ…",
       pausedNow: "ತಾತ್ಕಾಲಿಕವಾಗಿ ನಿಲ್ಲಿಸಲಾಗಿದೆ.",
@@ -180,6 +192,10 @@
       voiceOn: "వాయిస్ ఆన్", voiceOff: "వాయిస్ ఆఫ్", onlineVoice: "ఆన్‌లైన్ వాయిస్",
       preparing: "{lang} వాయిస్ సిద్ధమవుతోంది…",
       voiceFail: "{lang} వాయిస్ లోడ్ కాలేదు. దయచేసి ఇంటర్నెట్ కనెక్షన్ తనిఖీ చేయండి. సమాధానం స్క్రీన్‌పై వచనంగా ఉంది.",
+      speechUnsupported: "ఈ బ్రౌజర్ వాయిస్ ప్లే చేయలేదు. దయచేసి Microsoft Edge లేదా Google Chrome వాడండి. సమాధానం స్క్రీన్‌పై వచనంగా ఉంటుంది.",
+      noVoiceFallback: "ఈ బ్రౌజర్‌లో {lang} వాయిస్ లేదు లేదా అది మొదలుపెట్టలేదు. దాని బదులు ఆన్‌లైన్ {lang} వాయిస్ ప్లే అవుతోంది.",
+      noVoiceFail: "ఈ బ్రౌజర్‌లో {lang} వాయిస్ లేదు, ఆన్‌లైన్ వాయిస్ కూడా లోడ్ కాలేదు. సమాధానం స్క్రీన్‌పై వచనంగా ఉంది.",
+      playBlocked: "బ్రౌజర్ ఆటోమేటిక్ శబ్దాన్ని ఆపింది. సమాధానం వినడానికి వినండి బటన్ నొక్కండి.",
       playHint: "సమాధానం వినడానికి వినండి బటన్ నొక్కండి.",
       playing: "సమాధానం చదివి వినిపిస్తోంది…",
       pausedNow: "తాత్కాలికంగా ఆగింది.",
@@ -222,6 +238,10 @@
       voiceOn: "குரல் இயக்கம்", voiceOff: "குரல் நிறுத்தம்", onlineVoice: "இணையக் குரல்",
       preparing: "{lang} குரல் தயாராகிறது…",
       voiceFail: "{lang} குரலை ஏற்ற முடியவில்லை. இணைய இணைப்பைச் சரிபார்க்கவும். பதில் திரையில் எழுத்தில் உள்ளது.",
+      speechUnsupported: "இந்த உலாவியால் பேச்சை இயக்க முடியாது. Microsoft Edge அல்லது Google Chrome பயன்படுத்துங்கள். பதில் திரையில் எழுத்தில் இருக்கும்.",
+      noVoiceFallback: "இந்த உலாவியில் {lang} குரல் இல்லை அல்லது அது தொடங்கவில்லை. அதற்குப் பதிலாக இணைய {lang} குரல் இயக்கப்படுகிறது.",
+      noVoiceFail: "இந்த உலாவியில் {lang} குரல் இல்லை; இணையக் குரலும் ஏற்ற முடியவில்லை. பதில் திரையில் எழுத்தில் உள்ளது.",
+      playBlocked: "தானாக ஒலிக்கும் ஒலியை உலாவி தடுத்தது. பதிலைக் கேட்க பதிலைக் கேள் பொத்தானை அழுத்துங்கள்.",
       playHint: "பதிலைக் கேட்க கேள் பட்டனை அழுத்துங்கள்.",
       playing: "பதில் படித்துக் காட்டப்படுகிறது…",
       pausedNow: "இடைநிறுத்தப்பட்டது.",
@@ -240,6 +260,7 @@
 
   function lang() { return DS.state.lang in A ? DS.state.lang : "en"; }
   function a(key) { return A[lang()][key] || A.en[key]; }
+
   function fmt(text, name) { return String(text).replace(/\{lang\}/g, name); }
   function escapeHtml(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -320,13 +341,17 @@
   };
 
   var voiceEnabled = true;
+  var lastSiteLang = lang();
   var assistantState = "idle"; // idle | loading | speaking | paused
   var history = [];
   var lastQuestion = "";
   var lastAnswer = "";
   var askToken = 0;
   var busy = false;
-  var staleLang = false;
+  var answerLang = ""; // selected language of the displayed answer
+  var speakingLang = "";
+  var speakingReason = "";
+  var askAbort = null;
 
   function setStatus(text) {
     el.status.dataset.keep = "1";
@@ -427,15 +452,36 @@
   /* ---------------- answers from the server ---------------- */
   var STATUS = {};
 
-  function requestAnswer(question) {
+  function requestAnswer(question, selectedLang) {
+    if (askAbort) { try { askAbort.abort(); } catch (err) { /* already done */ } }
+    var controller = typeof AbortController === "function" ? new AbortController() : null;
+    askAbort = controller;
+    var timer = controller ? setTimeout(function () {
+      try { controller.abort(); } catch (err) { /* already done */ }
+    }, 65000) : null;
+    function done() {
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (askAbort === controller) askAbort = null;
+    }
     return fetch("/api/ask", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ question: question, lang: lang(), history: history.slice(-8) }),
+      body: JSON.stringify({
+        question: question,
+        lang: selectedLang,
+        selectedLang: selectedLang,
+        uiLang: lang(),
+        history: history.slice(-8),
+      }),
+      signal: controller ? controller.signal : undefined,
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
+        done();
         return { ok: res.ok, status: res.status, data: data || {} };
       });
+    }).catch(function (err) {
+      done();
+      throw err;
     });
   }
 
@@ -456,8 +502,10 @@
 
     var html = '<p class="assist-q">🗣 ' + escapeHtml(question) + "</p>";
     paragraphs.forEach(function (p) { html += "<p>" + escapeHtml(p) + "</p>"; });
+    var stepPrefix = (A[answerLang] && A[answerLang].stepsPrefix) || a("stepsPrefix");
     if (steps.length) {
-      html += "<p><strong>" + escapeHtml(a("stepsPrefix")) + "</strong></p><ol class='assist-steps'>";
+      // This heading is part of the answer, so it uses the answer language.
+      html += "<p><strong>" + escapeHtml(stepPrefix) + "</strong></p><ol class='assist-steps'>";
       steps.forEach(function (s) { html += "<li>" + escapeHtml(s) + "</li>"; });
       html += "</ol>";
     }
@@ -465,7 +513,13 @@
     el.answer.innerHTML = html;
     el.greet.hidden = true;
     el.examples.hidden = true;
-    lastAnswer = answer;
+    // Speak the same answer text, in the same order, that is shown on screen.
+    var shown = paragraphs.slice();
+    if (steps.length) {
+      shown.push(stepPrefix);
+      steps.forEach(function (s, i) { shown.push((i + 1) + ". " + s); });
+    }
+    lastAnswer = shown.join("\n");
     paintControls();
   }
 
@@ -499,13 +553,16 @@
     question = String(question || "").replace(/\s+/g, " ").trim();
     if (!question || busy) return;
     var opts = options || {};
+    // The selected website language is always the required answer language.
+    var selectedLang = lang();
     lastQuestion = question;
     el.input.value = question;
     stopSpeech(true);
     lastAnswer = "";
+    answerLang = selectedLang;
     paintControls();
 
-    // The status probe avoids a guaranteed failed request when no key is set.
+    // The status probe avoids a guaranteed failed request when no service is set.
     if (aiReady === false) {
       var off = a("aiOff");
       showProblem(question, off);
@@ -527,7 +584,7 @@
     el.answer.focus && el.answer.focus();
 
     var mine = ++askToken;
-    requestAnswer(question)
+    requestAnswer(question, selectedLang)
       .then(function (res) {
         if (mine !== askToken) return;
         busy = false;
@@ -542,10 +599,19 @@
           return;
         }
         var answer = res.data.answer.trim();
+        var gotLang = res.data.lang && A[res.data.lang] ? res.data.lang : selectedLang;
+        // If the website language changed while waiting, ask again so the
+        // displayed and spoken answer always match the selected language.
+        if (gotLang !== lang()) {
+          ask(lastQuestion);
+          return;
+        }
+        answerLang = gotLang;
         history.push({ role: "user", content: question }, { role: "assistant", content: answer });
         if (history.length > 8) history = history.slice(-8);
         renderAnswer(question, answer);
-        if (voiceEnabled && opts.speak !== false) speak(answer);
+        // Speak the cleaned text that is shown on screen, not raw Markdown.
+        if (voiceEnabled && opts.speak !== false) speak(lastAnswer, gotLang, false);
         else setStatus(a("playHint"));
       })
       .catch(function () {
@@ -561,12 +627,15 @@
   }
 
   /* ---------------- speech output ---------------- */
-  function speak(text) {
-    if (!voiceEnabled) { setStatus(a("voiceOff")); return; }
+  function speak(text, speechLang, manual) {
+    if (!manual && !voiceEnabled) { setStatus(a("voiceOff")); return; }
     if (!text) return;
-    if (!DS.speech || !DS.speech.supported()) { setStatus(a("playHint")); return; }
-    setStatus(fmt(a("preparing"), LANG_NAME[lang()]));
-    DS.speech.speak(text, { lang: lang(), rate: DS.state.rate, owner: "assistant" });
+    if (!DS.speech || !DS.speech.supported()) { setStatus(a("speechUnsupported")); return; }
+    var sayLang = speechLang && A[speechLang] ? speechLang : (answerLang && A[answerLang] ? answerLang : lang());
+    speakingLang = sayLang;
+    speakingReason = "";
+    setStatus(fmt(a("preparing"), LANG_NAME[sayLang]));
+    DS.speech.speak(text, { lang: sayLang, rate: DS.state.rate, owner: "assistant" });
     paintControls();
   }
 
@@ -589,7 +658,12 @@
         assistantState = "loading";
       } else if (event.state === "speaking") {
         assistantState = "speaking";
-        setStatus(a("playing") + (event.mode === "online" ? " · " + a("onlineVoice") : ""));
+        if (event.reason) speakingReason = event.reason;
+        if (event.mode === "online" && event.reason) {
+          setStatus(fmt(a("noVoiceFallback"), LANG_NAME[event.lang || speakingLang || lang()]));
+        } else {
+          setStatus(a("playing") + (event.mode === "online" ? " · " + a("onlineVoice") : ""));
+        }
       } else if (event.state === "paused") {
         assistantState = "paused";
         setStatus(a("pausedNow"));
@@ -601,7 +675,13 @@
         if (!event.silent) setStatus(a("stoppedNow"));
       } else if (event.state === "error") {
         assistantState = "idle";
-        setStatus(fmt(a("voiceFail"), LANG_NAME[lang()]));
+        var reason = event.reason || speakingReason;
+        if (event.code === "play_blocked") setStatus(a("playBlocked"));
+        else if (reason === "no_voice" || reason === "voice_error" || reason === "synthesis_unsupported") {
+          setStatus(fmt(a("noVoiceFail"), LANG_NAME[speakingLang || lang()]));
+        } else {
+          setStatus(fmt(a("voiceFail"), LANG_NAME[speakingLang || lang()]));
+        }
       }
       paintControls();
     });
@@ -857,9 +937,8 @@
     recordChunks = [];
     if (blob.size < 1200) { setStatus(a("noSpeech")); return; }
     setStatus(a("processing"));
-    // No language hint: the server detects the spoken language. The learner
-    // may speak English, Hindi, Kannada, Telugu or Tamil while the website
-    // language, and so the answer language, stays as selected.
+    // The server detects the spoken language for the editable question text.
+    // The selected website language still controls the AI answer and voice.
     fetch("/api/stt?auto=1", {
       method: "POST",
       headers: { "content-type": blob.type },
@@ -896,6 +975,8 @@
     if (listening) { stopVoiceInput(true); return; }
     if (recording) { stopRecording(); return; }
     if (!window.isSecureContext) { setStatus(a("insecure")); return; }
+    // The learner can interrupt a spoken answer and ask a new question.
+    stopSpeech(true);
     // Show "Listening…" immediately, including while permission is being asked.
     setStatus(a("listening"));
     // A configured backend transcribes the real recorded audio, which covers
@@ -942,12 +1023,7 @@
     panel.hidden = false;
     fab.setAttribute("aria-expanded", "true");
     paint();
-    if (staleLang && lastQuestion) {
-      staleLang = false;
-      ask(lastQuestion, { speak: false });
-    } else {
-      el.input.focus();
-    }
+    el.input.focus();
   }
 
   function closePanel() {
@@ -974,14 +1050,14 @@
     setStatus(a(voiceEnabled ? "playHint" : "voiceOff"));
   });
   el.play.addEventListener("click", function () {
-    if (lastAnswer) speak(lastAnswer);
+    if (lastAnswer) speak(lastAnswer, answerLang, true);
     else setStatus(a("startHint"));
   });
   el.pause.addEventListener("click", function () { if (DS.speech) DS.speech.pause(); });
   el.resume.addEventListener("click", function () { if (DS.speech) DS.speech.resume(); });
   el.stop.addEventListener("click", function () { stopSpeech(false); stopVoiceInput(true); });
   el.repeat.addEventListener("click", function () {
-    if (lastAnswer) speak(lastAnswer);
+    if (lastAnswer) speak(lastAnswer, answerLang, true);
     else setStatus(a("startHint"));
   });
   el.input.addEventListener("keydown", function (event) {
@@ -994,42 +1070,18 @@
     if (event.key === "Escape" && !panel.hidden) closePanel();
   });
 
-  /* The chosen language drives the written answer, the microphone and the voice. */
+  /* A new website language changes the teacher labels, stops speech in the
+     old language, and makes every new answer use the new selected language. */
   document.addEventListener("ds:lang", function (event) {
     var next = event && event.detail && event.detail.lang;
     if (!next || !(next in A)) return;
-    var wasSpeaking = assistantState === "speaking" || assistantState === "loading";
-    if (busy) {
-      // Abandon the in-flight answer so the new language gets a fresh one.
-      askToken++;
-      busy = false;
-      el.send.disabled = false;
-      el.send.removeAttribute("aria-busy");
-    }
-    stopVoiceInput(true);
-    stopSpeech(true);
-    staleLang = false;
-    // A new language is a new conversation: old answers in the old language
-    // must not pull the next answer back to that language.
-    history = [];
+    // applySettings also fires ds:lang for font and contrast changes.
+    if (next === lastSiteLang) return;
+    lastSiteLang = next;
+    if (assistantState !== "idle") stopSpeech(true);
     paint();
-    if (!lastQuestion || !el.answer.dataset.hasAnswer) {
-      renderExamples();
-      return;
-    }
-    if (panel.hidden) {
-      // Do not spend a request while the panel is closed; refresh when opened.
-      staleLang = true;
-      delete el.answer.dataset.hasAnswer;
-      el.answer.innerHTML = "";
-      el.greet.hidden = false;
-      el.greet.textContent = a("greet");
-      lastAnswer = "";
-      paintControls();
-      setStatus(a("startHint"));
-      return;
-    }
-    ask(lastQuestion, { speak: wasSpeaking && voiceEnabled });
+    if (!el.answer.dataset.hasAnswer) setStatus(a("startHint"));
+    else setStatus(fmt(a("langChanged"), LANG_NAME[next]));
   });
 
   paint();
