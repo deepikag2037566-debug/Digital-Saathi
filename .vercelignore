@@ -1,0 +1,18 @@
+# Backend, local data and developer files are not part of the static site.
+.git
+.env
+.env.*
+data
+.freebuff
+.tools
+*.db
+*.db-wal
+*.db-shm
+*.zip
+*.log
+server.ts
+auth.ts
+start.cmd
+tools
+scripts
+overview-*.png
