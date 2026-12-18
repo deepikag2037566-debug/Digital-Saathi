@@ -5,7 +5,7 @@
 // third-party URL or any credential:
 //   GET  /api/tts        text -> speech audio in the chosen language
 //   POST /api/ask        the AI Teacher's question -> answer
-//   POST /api/stt        recorded speech -> text in the chosen language
+//   POST /api/stt        recorded speech -> text in the spoken language
 //   GET  /api/ai-status  which AI provider is active (for the UI)
 //
 // AI providers (a local .env file is read automatically by Bun):
@@ -16,10 +16,12 @@
 //      AI_STT_MODEL      optional transcription model
 //   2. GEMINI_API_KEY    Google AI Studio key (free tier); chat and audio
 //                        transcription both use Gemini.
-//   3. No key at all:    a real, keyless public model (Pollinations) answers,
+//   3. No key at all:    the public Kilo AI Gateway (free models, about
+//                        200 requests/hour per IP) answers typed questions,
 //                        clearly reported as "free-fallback" by /api/ai-status.
-//                        It is rate limited to roughly one reply every 45s.
-//   Set AI_FREE_FALLBACK=0 to disable the keyless fallback.
+//                        Reliable microphone transcription needs a key above;
+//                        without one the browser's own recogniser is used.
+//   Set AI_FREE_FALLBACK=0 to disable the keyless chat fallback.
 import { join, normalize } from "node:path";
 import { tmpdir } from "node:os";
 import { existsSync, unlinkSync } from "node:fs";
@@ -111,17 +113,31 @@ function scriptCounts(text: string) {
 function languageMiss(lang: string, text: string): boolean {
   const { latin, indic } = scriptCounts(text);
   const indicTotal = indic.hi + indic.kn + indic.te + indic.ta;
-  if (lang === "en") return indicTotal > latin;
+  // English answers must not contain another script.
+  if (lang === "en") return indicTotal > 0;
   const target = indic[lang] || 0;
   if (target === 0) return true;
+  // Any reply in another Indian script is a miss, even one stray word.
   const other = indicTotal - target;
-  if (other > target) return true;
+  if (other > 0) return true;
+  // English instructions must not dominate the answer.
   return target < latin;
 }
 
-/* Old answers in another language must not pull the model to that language. */
+/* Old question/answer pairs in another language must not pull the model to that language. */
 function keepTurnsForLanguage(lang: string, turns: Turn[]): Turn[] {
-  return turns.filter((turn) => turn.role === "user" || !languageMiss(lang, turn.content));
+  const out: Turn[] = [];
+  for (const turn of turns) {
+    if (turn.role === "user") {
+      out.push(turn);
+    } else if (!languageMiss(lang, turn.content)) {
+      out.push(turn);
+    } else if (out.length && out[out.length - 1].role === "user") {
+      // Drop the old user question that belongs to this wrong-language answer.
+      out.pop();
+    }
+  }
+  return out;
 }
 
 /* ---------------- speech synthesis ---------------- */
@@ -320,11 +336,16 @@ const AI_STT_MODEL = process.env.AI_STT_MODEL || (IS_GROQ ? "whisper-large-v3-tu
 const GEMINI_KEY = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "";
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
-// 3. Real keyless fallback so the teacher still answers with no configuration.
-//    It is a genuine model endpoint, limited to about one reply every 45s.
+// 3. Real keyless fallback so the teacher still answers typed questions with no
+//    configuration. Kilo AI Gateway offers free models without a key (about
+//    200 requests/hour per IP). The free models may log prompts, so a server
+//    key above is recommended for regular use.
 const FREE_FALLBACK = process.env.AI_FREE_FALLBACK !== "0";
-const FREE_BASE = (process.env.AI_FREE_BASE_URL || "https://text.pollinations.ai").replace(/\/+$/, "");
-const FREE_MODEL = process.env.AI_FREE_MODEL || "openai";
+const FREE_BASE = (process.env.AI_FREE_BASE_URL || "https://ai-gateway.kilo.ai/api/v1").replace(/\/+$/, "");
+const FREE_MODEL = process.env.AI_FREE_MODEL || "kilo-auto/free";
+const FREE_PATH = process.env.AI_FREE_PATH || "/chat/completions";
+// The free router may spend tokens on hidden reasoning before the answer.
+const FREE_MAX_TOKENS = 2500;
 
 const AI_TIMEOUT = 45000;
 
@@ -362,6 +383,16 @@ function detectTextLanguage(text: string, hint?: unknown): string {
   if (latin > 0) return "en";
   const h = typeof hint === "string" ? hint.toLowerCase() : "";
   return LANGS.has(h) ? h : "en";
+}
+
+function whisperLanguageName(name: unknown): string {
+  const s = String(name || "").toLowerCase();
+  if (s.includes("kannada")) return "kn";
+  if (s.includes("telugu")) return "te";
+  if (s.includes("tamil")) return "ta";
+  if (s.includes("hindi")) return "hi";
+  if (s.includes("english")) return "en";
+  return "";
 }
 
 function systemPrompt(lang: string, strict = false): string {
@@ -422,6 +453,7 @@ async function openAiChat(
   model: string,
   messages: Array<{ role: string; content: string }>,
   path = "/chat/completions",
+  maxTokens = 600,
 ): Promise<ChatResult> {
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (key) headers.authorization = `Bearer ${key}`;
@@ -430,15 +462,17 @@ async function openAiChat(
     upstream = await fetch(`${base}${path}`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ model, messages, temperature: 0.4, max_tokens: 500 }),
+      body: JSON.stringify({ model, messages, temperature: 0.4, max_tokens: maxTokens }),
       signal: AbortSignal.timeout(AI_TIMEOUT),
     });
   } catch {
     return { error: "ai_unreachable" };
   }
   if (!upstream.ok) {
-    // The keyless fallback reports its rate limit as 402.
-    if (!key && upstream.status === 402) return { error: "free_limit", status: 402 };
+    // The keyless gateway reports its limit as 429/402.
+    if (!key && (upstream.status === 429 || upstream.status === 402)) {
+      return { error: "free_limit", status: upstream.status };
+    }
     return upstreamError(upstream.status);
   }
   let data: any;
@@ -505,20 +539,92 @@ async function runChat(system: string, turns: Turn[], question: string): Promise
     ]);
   }
   if (GEMINI_KEY) return geminiChat(system, turns, question);
-  // Pollinations exposes the OpenAI-shaped response at /openai. The free
-  // service sometimes returns a short 5xx or an empty body; one quick retry
-  // turns most of those into a real answer instead of an error message.
+  // Keyless free router. It sometimes returns a short 5xx or an empty body;
+  // one quick retry turns most of those into a real answer instead of an error.
   const messages = [
     { role: "system", content: system },
     ...turns,
     { role: "user", content: question },
   ];
-  let result = await openAiChat(FREE_BASE, null, FREE_MODEL, messages, "/openai");
-  if ("error" in result && (result.error === "ai_unreachable" || result.error === "ai_bad_response")) {
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    result = await openAiChat(FREE_BASE, null, FREE_MODEL, messages, "/openai");
+  let result = await openAiChat(FREE_BASE, null, FREE_MODEL, messages, FREE_PATH, FREE_MAX_TOKENS);
+  if ("error" in result && (result.error === "ai_unreachable" || result.error === "ai_bad_response" || result.error === "ai_unavailable")) {
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    result = await openAiChat(FREE_BASE, null, FREE_MODEL, messages, FREE_PATH, FREE_MAX_TOKENS);
   }
   return result;
+}
+
+/* Split a wrong-language answer into translation-sized pieces, keeping line breaks. */
+function translationChunks(text: string, max = 1400): string[] {
+  const lines = text.split(/\r?\n/);
+  const chunks: string[] = [];
+  let current = "";
+  for (const line of lines) {
+    const next = current ? `${current}\n${line}` : line;
+    if (next.length > max && current) {
+      chunks.push(current);
+      current = line;
+    } else {
+      current = next;
+    }
+  }
+  if (current) chunks.push(current);
+  const out: string[] = [];
+  for (const chunk of chunks) {
+    let rest = chunk;
+    while (rest.length > max) {
+      let cut = rest.lastIndexOf(" ", max);
+      if (cut < max / 2) cut = max;
+      out.push(rest.slice(0, cut));
+      rest = rest.slice(cut).trimStart();
+    }
+    if (rest) out.push(rest);
+  }
+  return out;
+}
+
+function readTranslated(data: any): string {
+  if (!Array.isArray(data)) return "";
+  return data
+    .map((row: any) => {
+      if (typeof row === "string") return row;
+      return Array.isArray(row) && typeof row[0] === "string" ? row[0] : "";
+    })
+    .join("");
+}
+
+/* Public translation endpoint used only to repair a wrong-language reply. */
+async function translateOnline(lang: string, text: string): Promise<string | null> {
+  if (!LANGS.has(lang)) return null;
+  const chunks = translationChunks(text);
+  if (!chunks.length) return null;
+  const pieces: string[] = [];
+  for (const chunk of chunks) {
+    const url =
+      "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=" +
+      encodeURIComponent(lang) + "&q=" + encodeURIComponent(chunk);
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        headers: { "user-agent": TTS_UA, accept: "application/json" },
+        signal: AbortSignal.timeout(15000),
+      });
+    } catch {
+      return null;
+    }
+    if (!res.ok) return null;
+    let data: any;
+    try {
+      data = await res.json();
+    } catch {
+      return null;
+    }
+    const out = readTranslated(data).trim();
+    if (!out) return null;
+    pieces.push(out);
+  }
+  const joined = pieces.join("\n").trim();
+  return joined && !languageMiss(lang, joined) ? joined : null;
 }
 
 /* Last resort: keep the facts, change the language. Used only after a miss. */
@@ -526,9 +632,11 @@ async function translateAnswer(lang: string, text: string): Promise<string | nul
   const name = LANG_NAME[lang];
   const system = `You are a careful translator. Translate the text into ${name} and write only ${LANG_SCRIPT[lang]}. Keep every step, number and name. Output the translation only.`;
   const result = await runChat(system, [], `Translate into ${name}:\n\n${text}`);
-  if ("error" in result) return null;
-  const out = result.text.trim();
-  return out && !languageMiss(lang, out) ? out : null;
+  if (!("error" in result)) {
+    const out = result.text.trim();
+    if (out && !languageMiss(lang, out)) return out;
+  }
+  return translateOnline(lang, text);
 }
 
 async function handleAsk(request: Request): Promise<Response> {
@@ -568,12 +676,14 @@ async function handleAsk(request: Request): Promise<Response> {
     const translated = await translateAnswer(lang, result.text);
     if (translated) result = { text: translated, model: result.model };
   }
-
-  if ("error" in result) {
-    console.warn(`AI answer failed: provider=${info.provider} error=${result.error} upstream=${result.status ?? "-"}`);
+  // Never display an answer in the wrong language.
+  if (!("error" in result) && languageMiss(lang, result.text)) {
+    console.warn(`AI answer language could not be repaired: wanted=${lang}`);
+    result = { error: "ai_bad_response" };
   }
 
   if ("error" in result) {
+    console.warn(`AI answer failed: provider=${info.provider} error=${result.error} upstream=${result.status ?? "-"}`);
     let status = 502;
     if (result.error === "ai_quota" || result.error === "free_limit") status = 429;
     else if (result.error === "ai_auth" || result.error === "ai_not_configured") status = 503;
@@ -603,15 +713,16 @@ async function whisperTranscribe(
   audio: ArrayBuffer,
   type: string,
   lang: string,
-): Promise<{ text: string } | { error: string; status?: number }> {
+): Promise<{ text: string; lang: string } | { error: string; status?: number }> {
   const ext = STT_MIME_EXT[type] || "webm";
   const form = new FormData();
   form.append("file", new Blob([audio], { type }), `speech.${ext}`);
   form.append("model", AI_STT_MODEL);
-  // No language hint: Whisper detects the spoken language. The learner may
-  // speak any of the five languages, not only the selected website language.
+  // Whisper detects the spoken language for the editable question text. The
+  // selected website language still controls the AI answer and its voice.
   if (lang) form.append("language", lang);
-  form.append("response_format", "json");
+  // verbose_json also reports the language Whisper detected.
+  form.append("response_format", "verbose_json");
 
   let upstream: Response;
   try {
@@ -635,15 +746,16 @@ async function whisperTranscribe(
   }
   const text = typeof data?.text === "string" ? data.text.trim() : "";
   if (!text) return { error: "no_speech", status: 422 };
-  return { text };
+  const detected = whisperLanguageName(data?.language) || detectTextLanguage(text, lang);
+  return { text, lang: detected };
 }
 
-/* Gemini accepts recorded audio directly and is told the spoken language. */
+/* Gemini accepts recorded audio directly and transcribes the spoken language. */
 async function geminiTranscribe(
   audio: ArrayBuffer,
   type: string,
   lang: string,
-): Promise<{ text: string } | { error: string; status?: number }> {
+): Promise<{ text: string; lang: string } | { error: string; status?: number }> {
   const base64 = Buffer.from(audio).toString("base64");
   const prompt = lang
     ? `Transcribe the speech in this audio exactly as spoken in ${LANG_NAME[lang]} (${lang}). ` +
@@ -685,7 +797,7 @@ async function geminiTranscribe(
     ? parts.map((part: any) => (typeof part?.text === "string" ? part.text : "")).join("").trim()
     : "";
   if (!text) return { error: "no_speech", status: 422 };
-  return { text };
+  return { text, lang: detectTextLanguage(text, lang) };
 }
 
 async function handleSTT(url: URL, request: Request): Promise<Response> {
@@ -722,7 +834,7 @@ async function handleSTT(url: URL, request: Request): Promise<Response> {
     return Response.json({ error: result.error }, { status });
   }
   return Response.json(
-    { text: result.text.slice(0, 600), lang: lang || "auto" },
+    { text: result.text.slice(0, 600), lang: result.lang || lang || "auto" },
     { headers: { "cache-control": "no-store" } },
   );
 }
@@ -818,7 +930,7 @@ console.log(
 );
 console.log(
   info.configured
-    ? `AI teacher: ${info.provider} · ${info.model}${info.free ? " (keyless free fallback, ~1 reply/45s)" : ""}` +
+    ? `AI teacher: ${info.provider} · ${info.model}${info.free ? " (keyless free fallback, about 200 requests/hour per IP; add GROQ_API_KEY or GEMINI_API_KEY for voice input)" : ""}` +
         `${info.speech ? " · speech-to-text on" : " · speech-to-text off"}`
     : "AI teacher: no provider configured (set AI_API_KEY or GEMINI_API_KEY in .env)",
 );

@@ -33,6 +33,9 @@
       unsupportedLang: "Speech recognition for {lang} is not available in this browser. Please type your question.",
       thinking: "Finding a simple answer…",
       aiDown: "I could not reach the AI teacher. Please check the internet and try again.",
+      aiBusy: "The AI service is busy right now. I tried again but it did not answer. Please wait a moment and tap Try again.",
+      badReply: "The AI service sent an empty or broken answer. Please tap Try again.",
+      timeout: "The AI teacher took too long to answer. Please check the internet and tap Try again.",
       aiOff: "The AI teacher is not available right now. Please try again later, or read the lesson on this topic.",
       quota: "The free AI limit was reached. Please wait about a minute, then try again. The site owner can add an AI key for unlimited answers.",
       aiAuth: "The AI key was rejected. The site owner needs to check the AI key. You can still read the lessons meanwhile.",
@@ -79,6 +82,9 @@
       unsupportedLang: "इस ब्राउज़र में {lang} में आवाज़ पहचान उपलब्ध नहीं है। कृपया प्रश्न लिखें।",
       thinking: "आसान उत्तर खोज रहा हूँ…",
       aiDown: "मैं एआई शिक्षक तक नहीं पहुँच सका। कृपया इंटरनेट जाँचें और फिर कोशिश करें।",
+      aiBusy: "एआई सेवा अभी व्यस्त है। फिर कोशिश की गई, पर उत्तर नहीं आया। कृपया थोड़ी देर रुककर फिर कोशिश करें दबाएँ।",
+      badReply: "एआई सेवा से खाली या अधूरा उत्तर आया। कृपया फिर कोशिश करें दबाएँ।",
+      timeout: "एआई शिक्षक को उत्तर देने में बहुत समय लगा। कृपया इंटरनेट जाँचें और फिर कोशिश करें दबाएँ।",
       aiOff: "एआई शिक्षक अभी उपलब्ध नहीं है। कृपया बाद में फिर कोशिश करें या इस विषय का पाठ पढ़ें।",
       quota: "मुफ़्त एआई की सीमा पूरी हो गई है। कृपया एक मिनट बाद फिर कोशिश करें। साइट के मालिक एआई कुंजी जोड़कर असीमित उत्तर चालू कर सकते हैं।",
       aiAuth: "एआई कुंजी अस्वीकार हो गई। साइट के मालिक को एआई कुंजी जाँचनी होगी। तब तक आप पाठ पढ़ सकते हैं।",
@@ -125,6 +131,9 @@
       unsupportedLang: "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ {lang} ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ ಇಲ್ಲ. ದಯವಿಟ್ಟು ಪ್ರಶ್ನೆ ಬರೆಯಿರಿ.",
       thinking: "ಸುಲಭ ಉತ್ತರ ಹುಡುಕುತ್ತಿದ್ದೇನೆ…",
       aiDown: "ನಾನು ಎಐ ಶಿಕ್ಷಕರನ್ನು ತಲುಪಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಇಂಟರ್ನೆಟ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+      aiBusy: "ಎಐ ಸೇವೆ ಈಗ ಕಾರ್ಯನಿರತವಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿದೆ, ಆದರೆ ಉತ್ತರ ಬರಲಿಲ್ಲ. ಸ್ವಲ್ಪ ಕಾಯಿರಿ, ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಒತ್ತಿರಿ.",
+      badReply: "ಎಐ ಸೇವೆಯಿಂದ ಖಾಲಿ ಅಥವಾ ತಪ್ಪಾದ ಉತ್ತರ ಬಂದಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಒತ್ತಿರಿ.",
+      timeout: "ಎಐ ಶಿಕ್ಷಕರು ಉತ್ತರಿಸಲು ತುಂಬಾ ಸಮಯ ತೆಗೆದುಕೊಂಡರು. ದಯವಿಟ್ಟು ಇಂಟರ್ನೆಟ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಒತ್ತಿರಿ.",
       aiOff: "ಎಐ ಶಿಕ್ಷಕರು ಈಗ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ನಂತರ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಈ ವಿಷಯದ ಪಾಠ ಓದಿ.",
       quota: "ಉಚಿತ ಎಐ ಮಿತಿ ಮುಗಿದಿದೆ. ದಯವಿಟ್ಟು ಒಂದು ನಿಮಿಷದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. ಸೈಟ್ ಮಾಲೀಕರು ಎಐ ಕೀ ಸೇರಿಸಿ ಅಪರಿಮಿತ ಉತ್ತರಗಳನ್ನು ಆನ್ ಮಾಡಬಹುದು.",
       aiAuth: "ಎಐ ಕೀ ತಿರಸ್ಕರಿಸಲಾಗಿದೆ. ಸೈಟ್ ಮಾಲೀಕರು ಎಐ ಕೀ ಪರಿಶೀಲಿಸಬೇಕು. ಅಲ್ಲಿಯವರೆಗೆ ನೀವು ಪಾಠ ಓದಬಹುದು.",
@@ -171,6 +180,9 @@
       unsupportedLang: "ఈ బ్రౌజర్‌లో {lang} వాయిస్ గుర్తింపు లేదు. దయచేసి ప్రశ్న టైప్ చేయండి.",
       thinking: "సులభమైన సమాధానం వెతుకుతున్నాను…",
       aiDown: "నేను ఏఐ ఉపాధ్యాయుడిని చేరుకోలేకపోయాను. దయచేసి ఇంటర్నెట్ తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.",
+      aiBusy: "ఏఐ సేవ ఇప్పుడు బిజీగా ఉంది. మళ్లీ ప్రయత్నించాను, కానీ సమాధానం రాలేదు. కాసేపు ఆగి మళ్లీ ప్రయత్నించండి నొక్కండి.",
+      badReply: "ఏఐ సేవ నుండి ఖాళీ లేదా తప్పు సమాధానం వచ్చింది. దయచేసి మళ్లీ ప్రయత్నించండి నొక్కండి.",
+      timeout: "ఏఐ ఉపాధ్యాయుడు సమాధానం చెప్పడానికి చాలా సమయం తీసుకున్నాడు. దయచేసి ఇంటర్నెట్ తనిఖీ చేసి మళ్లీ ప్రయత్నించండి నొక్కండి.",
       aiOff: "ఏఐ ఉపాధ్యాయుడు ఇప్పుడు అందుబాటులో లేరు. దయచేసి తర్వాత ప్రయత్నించండి లేదా ఈ అంశంపై పాఠం చదవండి.",
       quota: "ఉచిత ఏఐ పరిమితి ముగిసింది. దయచేసి ఒక నిమిషం తర్వాత మళ్లీ ప్రయత్నించండి. సైట్ యజమాని ఏఐ కీ జోడించి అపరిమిత సమాధానాలు ఆన్ చేయవచ్చు.",
       aiAuth: "ఏఐ కీ తిరస్కరించబడింది. సైట్ యజమాని ఏఐ కీని తనిఖీ చేయాలి. అంతవరకు మీరు పాఠాలు చదవవచ్చు.",
@@ -217,6 +229,9 @@
       unsupportedLang: "இந்த உலாவியில் {lang} குரல் அறிதல் இல்லை. கேள்வியைத் தட்டச்சு செய்யுங்கள்.",
       thinking: "எளிய பதிலைத் தேடுகிறேன்…",
       aiDown: "ஏஐ ஆசிரியரை அடைய முடியவில்லை. இணைய இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",
+      aiBusy: "ஏஐ சேவை இப்போது பிஸியாக உள்ளது. மீண்டும் முயற்சித்தேன், ஆனால் பதில் வரவில்லை. சிறிது காத்திருந்து மீண்டும் முயற்சி அழுத்துங்கள்.",
+      badReply: "ஏஐ சேவையிலிருந்து காலியான அல்லது தவறான பதில் வந்தது. மீண்டும் முயற்சி அழுத்துங்கள்.",
+      timeout: "ஏஐ ஆசிரியர் பதிலளிக்க அதிக நேரம் எடுத்தார். இணைய இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சி அழுத்துங்கள்.",
       aiOff: "ஏஐ ஆசிரியர் இப்போது கிடைக்கவில்லை. பிறகு முயற்சிக்கவும் அல்லது இந்தத் தலைப்பின் பாடத்தைப் படிக்கவும்.",
       quota: "இலவச ஏஐ வரம்பு முடிந்தது. ஒரு நிமிடம் கழித்து மீண்டும் முயற்சிக்கவும். தளத்தின் உரிமையாளர் ஏஐ விசையைச் சேர்த்து வரம்பற்ற பதில்களை இயக்கலாம்.",
       aiAuth: "ஏஐ விசை நிராகரிக்கப்பட்டது. தளத்தின் உரிமையாளர் ஏஐ விசையைச் சரிபார்க்க வேண்டும். அதுவரை பாடங்களைப் படிக்கலாம்.",
@@ -546,6 +561,8 @@
     if (code === "ai_not_configured") return a("aiOff");
     if (code === "ai_quota" || code === "free_limit") return a("quota");
     if (code === "ai_auth") return a("aiAuth");
+    if (code === "ai_busy" || code === "ai_unavailable") return a("aiBusy");
+    if (code === "ai_bad_response") return a("badReply");
     return a("aiDown");
   }
 
@@ -614,13 +631,13 @@
         if (voiceEnabled && opts.speak !== false) speak(lastAnswer, gotLang, false);
         else setStatus(a("playHint"));
       })
-      .catch(function () {
+      .catch(function (err) {
         if (mine !== askToken) return;
         busy = false;
         el.send.disabled = false;
         el.send.removeAttribute("aria-busy");
         paintMic();
-        var message = a("aiDown");
+        var message = err && err.name === "AbortError" ? a("timeout") : a("aiDown");
         showProblem(question, message);
         setStatus(message);
       });
@@ -951,20 +968,27 @@
       })
       .then(function (res) {
         if (!res.ok || !res.data.text) {
+          var code = res.data && res.data.error;
           if (res.status === 503) {
             // No key on the server: that is the real reason, not bad internet.
             serverSTT = false;
-            setMicProblem(a("sttKey"));
+            setMicProblem(code === "ai_auth" ? a("aiAuth") : a("sttKey"));
+          } else if (code === "ai_quota") {
+            setMicProblem(a("quota"));
+          } else if (code === "ai_unreachable" || code === "stt_unreachable") {
+            setMicProblem(a("network"));
           } else {
             setMicProblem(a("noSpeech"));
           }
           return;
         }
-        el.input.value = res.data.text;
-        if (el.auto.checked) ask(res.data.text);
+        var heard = String(res.data.text).trim();
+        el.input.value = heard;
+        if (el.auto.checked) ask(heard);
         else {
           setStatus(a("recognized"));
           el.input.focus();
+          el.input.setSelectionRange(heard.length, heard.length);
         }
       })
       .catch(function () { setMicProblem(a("network")); });

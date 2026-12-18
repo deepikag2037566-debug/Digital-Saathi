@@ -1072,6 +1072,7 @@
     var status = qs('[data-tutorial-status]', wrap);
     var langSel = qs('[data-tutorial-lang]', wrap);
     var volSel = qs('[data-tutorial-volume]', wrap);
+    var progress = qs('[data-tutorial-progress]', wrap);
 
     if (langSel) langSel.value = state.lang;
     // The picture track is silent. Narration comes from the language audio file.
@@ -1083,6 +1084,7 @@
       audio: audio,
       caption: caption,
       counter: counter,
+      progress: progress,
       stepsOl: stepsOl,
       status: status,
       captions: true,
@@ -1104,6 +1106,9 @@
           tutorialState.step = s;
           renderTutorialSteps();
           paintTutorial();
+        }
+        if (tutorialState.progress && video.duration && isFinite(video.duration)) {
+          tutorialState.progress.value = String((video.currentTime / video.duration) * 100);
         }
       });
       video.addEventListener("play", function () {
@@ -1197,6 +1202,22 @@
     if (tutorialState.audio) try { tutorialState.audio.currentTime = 0; } catch (e) {}
     paintTutorial(); renderTutorialSteps();
     tutorialPlay();
+  }
+
+  function tutorialSeekProgress(pct) {
+    if (!tutorialState) return;
+    var ts = tutorialState;
+    var dur = ts.video && ts.video.duration && isFinite(ts.video.duration) ? ts.video.duration : (Number(ts.v.seconds) || 0);
+    if (!dur) return;
+    var at = Math.max(0, Math.min(dur, (Number(pct) / 100) * dur));
+    if (ts.video) try { ts.video.currentTime = at; } catch (e) {}
+    if (ts.audio) try { ts.audio.currentTime = at; } catch (e) {}
+    var s = tutStepAt(ts.v, at);
+    if (s !== ts.step) {
+      ts.step = s;
+      renderTutorialSteps();
+      paintTutorial();
+    }
   }
 
   function tutorialSeekStep(i) {
@@ -1624,6 +1645,9 @@
       '<div class="tutorial-caption" data-tutorial-caption aria-live="polite"></div>' +
       '</div>' +
       '<audio data-tutorial-audio preload="auto"></audio>' +
+      '<div class="tutorial-progress-row">' +
+      '<input type="range" class="tutorial-progress" data-tutorial-progress min="0" max="100" step="0.1" value="0" aria-label="' + esc(tr("Progress", "प्रगति")) + '" />' +
+      '</div>' +
       '<div class="tutorial-controls">' +
       '<button type="button" class="btn btn-primary" data-action="tut-play">▶ ' + esc(tr("Play", "चलाएँ")) + '</button>' +
       '<button type="button" class="btn btn-quiet" data-action="tut-pause">⏸ ' + esc(tr("Pause", "रोकें")) + '</button>' +
@@ -2089,6 +2113,9 @@
       }
       if (event.target.matches("[data-tutorial-volume]") && tutorialState && tutorialState.audio) {
         tutorialState.audio.volume = Number(event.target.value);
+      }
+      if (event.target.matches("[data-tutorial-progress]") && tutorialState) {
+        tutorialSeekProgress(event.target.value);
       }
     });
 

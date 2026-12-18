@@ -95,12 +95,11 @@ CONNECT addresses this with patient, step-by-step lessons in simple language, pr
 - English uses the device's English voice (no network needed). The other four languages use the online voice when the device lacks one, so they need an internet connection. If audio cannot load, a translated message appears and the text stays on screen.
 
 ### AI Teacher (real, server-backed)
-- A large **AI Teacher** button opens a patient helper on every page. Questions are sent to the site's own `POST /api/ask`, which calls a real language model: an OpenAI-compatible key (OpenAI, Groq, OpenRouter, Together, Z.ai), a Google Gemini key, or — when no key is set — a real keyless fallback with a low rate limit. Credentials live only on the server; they are never sent to the browser.
+- A large **AI Teacher** button opens a patient helper on every page. Questions are sent to the site's own `POST /api/ask`, which calls a real language model: an OpenAI-compatible key (OpenAI, Groq, OpenRouter, Together, Z.ai), a Google Gemini key, or — when no key is set — the free keyless Kilo AI Gateway (about 200 requests/hour per IP; free models may log prompts). Credentials live only on the server; they are never sent to the browser.
 - Every question gets a fresh answer from the model, including topics that are not in the lessons. The last eight conversation turns are sent with each question, so follow-up questions keep their context. The model handles everyday language and spelling mistakes, and asks a short clarifying question when the request is unclear.
 - The selected website language always controls the answer and its spoken voice, even when the question is typed or spoken in another language. The browser sends the selected language with every question. The server tells the model that this language is mandatory, asks it to explain the full answer in simple words and at most five numbered steps, checks the reply script, and retries or translates if the script is wrong. When the header language changes, the teacher stops any speech in the old language and uses the new selected language for the next answer and voice.
 - Every answer appears as text and is read aloud automatically when Voice is ON. **Listen to answer / Pause / Resume / Stop / Repeat** use the answer's own language. The voice is a matching device voice when one exists, otherwise the same-origin `/api/tts?engine=neural` endpoint with one neural voice per language (`en-IN-NeerjaNeural`, `hi-IN-SwaraNeural`, `kn-IN-SapnaNeural`, `te-IN-ShrutiNeural`, `ta-IN-PallaviNeural`). An English voice is never used for an Indian-language answer.
-- A large microphone button records or recognises a question in the selected locale (`en-IN`, `hi-IN`, `kn-IN`, `te-IN`, `ta-IN`). The recognised words go into the editable input box; the learner can correct them and press Ask, or tick **Send automatically after speaking**.
-- When a server AI key is configured, the microphone records the real audio with `getUserMedia` + `MediaRecorder` and posts it to `POST /api/stt` (Whisper or Gemini), which transcribes it in the selected language. Without a key, the browser's own `SpeechRecognition` is used. A language or network error from the browser recogniser falls back to server transcription when a key is available.
+- A large microphone button lets the learner speak a question in any of the five languages. With a server key, the microphone records the real audio with `getUserMedia` + `MediaRecorder` and posts it to `POST /api/stt?auto=1`, which auto-detects the spoken language (Whisper `verbose_json` or Gemini) and returns the text plus its language code. The recognised words go into the editable input box; the learner can correct them and press Ask, or tick **Send automatically after speaking**. Pressing the microphone stops any answer that is being spoken, so a new question can interrupt it. Without a server key the browser's own `SpeechRecognition` is used as a fallback, and it uses the header language.
 - Clear translated states cover: listening, processing, recognised, permission denied, no microphone, microphone busy, insecure page, no speech, network failure, rejected key, exhausted quota and an unreachable AI service. The teacher never shows invented answers when the model cannot answer, and the text and lesson pages still work.
 - The browser must be open on `localhost`, `127.0.0.1` or HTTPS for microphone access. A denied browser permission cannot be changed by the page itself.
 
@@ -140,7 +139,7 @@ Only the technologies actually used in this repository are listed.
 - `beforeinstallprompt` / `appinstalled` events and `matchMedia("(display-mode: standalone)")`.
 - Web Speech API: `speechSynthesis` and `SpeechRecognition` / `webkitSpeechRecognition` where the browser really supports them.
 - `assets/speech.js` is the one speech engine for page reading and teacher answers. It uses a device voice only when that voice's locale matches; otherwise it plays audio from same-origin `/api/tts`. That endpoint generates speech in `en`, `hi`, `kn`, `te` or `ta` and needs no key. Page Read Aloud uses Google Translate TTS; the AI Teacher adds `engine=neural`, which uses edge-tts neural voices when available and falls back to Google. No third-party URL reaches the browser, and `/api/*` responses are never cached by the service worker.
-- The AI Teacher's answers and microphone transcription use same-origin `/api/ask` and `/api/stt`. They call an OpenAI-compatible service (`AI_API_KEY`), Gemini (`GEMINI_API_KEY`), or the keyless fallback from the server; credentials are never included in client code or responses.
+- The AI Teacher's answers and microphone transcription use same-origin `/api/ask` and `/api/stt`. They call an OpenAI-compatible service (`AI_API_KEY` / `GROQ_API_KEY`), Gemini (`GEMINI_API_KEY`), or the keyless Kilo fallback for typed chat; credentials are never included in client code or responses. Microphone transcription needs a server key.
 - YouTube `youtube-nocookie.com` iframe embeds, driven with `postMessage` commands and `infoDelivery` playback reporting.
 
 **PWA layer**
@@ -214,7 +213,7 @@ How the pieces fit together:
 ### Requirements
 - [Bun](https://bun.sh/) 1.x or newer for the local server.
 - A modern browser with service-worker support (Chrome, Edge, Safari, Firefox).
-- No database is needed. Read Aloud and all lessons work without credentials. The AI Teacher answers through a keyless real fallback out of the box; reliable answers and backend microphone transcription use one server-side `AI_API_KEY` or `GEMINI_API_KEY` (see the setup section below).
+- No database is needed. Read Aloud and all lessons work without credentials. The AI Teacher answers typed questions through the keyless Kilo fallback out of the box; more reliable answers and backend microphone transcription use one server-side `AI_API_KEY`, `GROQ_API_KEY` or `GEMINI_API_KEY` (see the setup section below).
 
 ### Steps
 
@@ -257,13 +256,20 @@ not running, the browser shows `Failed to fetch` when you create an account.
 
 ### Enabling the AI Teacher and microphone transcription
 
-The site works with no configuration at all: it uses a real keyless model (about one reply every 45 seconds). For reliable answers, follow-up conversation and backend speech-to-text, add **one** of these keys to `.env` in the project root:
+Typed questions work with no configuration: the free Kilo AI Gateway answers in the selected website language (about 200 requests/hour per IP; the upstream free model may log prompts). **Microphone transcription in all five languages needs a server key.** Add **one** of these keys to `.env` in the project root:
 
 | Option | Variables | Notes |
 | --- | --- | --- |
+| Groq (free tier, recommended) | `GROQ_API_KEY`, optional `AI_MODEL`, `AI_STT_MODEL` | Free account at console.groq.com. The server selects the Groq base URL, `llama-3.3-70b-versatile` and `whisper-large-v3-turbo` automatically; Whisper auto-detects the spoken language. |
 | OpenAI (paid) | `AI_API_KEY`, optional `AI_MODEL`, `AI_STT_MODEL` | `gpt-4o-mini` + `whisper-1` by default. |
-| Groq (free tier) | `AI_API_KEY`, `AI_BASE_URL=https://api.groq.com/openai/v1`, `AI_MODEL=llama-3.3-70b-versatile`, `AI_STT_MODEL=whisper-large-v3-turbo` | Free account at console.groq.com; chat plus multilingual Whisper. |
 | Google Gemini (free tier) | `GEMINI_API_KEY`, optional `GEMINI_MODEL` | Key from aistudio.google.com; Gemini answers and transcribes recorded audio. |
+| Other OpenAI-compatible | `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`, `AI_STT_MODEL` | For OpenRouter, Together, Z.ai and similar. |
+
+Minimal `.env` for Groq (free):
+
+```dotenv
+GROQ_API_KEY=your-groq-key
+```
 
 Minimal `.env` for Gemini (free):
 
